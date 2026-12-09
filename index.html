@@ -13,6 +13,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#fbfbf2,#0d1c24);--card:light-dark(#ffffff,#13262f);--ink:light-dark(#13242e,#e8eef0);--mute:light-dark(#5d6b73,#9bb0ba);
 --line:light-dark(#e3e3d6,#21363f);--sea:light-dark(#bfe3ee,#173a48);--out:light-dark(#a8551b,#e0925a);--in:light-dark(#1f7aa0,#6cc3e4);--acc:#d6127e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
 button,input,select{font:inherit;color:inherit}
@@ -81,6 +82,15 @@ h2{font-size:18px;margin:26px 0 10px}
 .sttl{font-size:18px;font-weight:800;margin:0 0 12px}
 h2 small{font-size:14px;font-weight:600;color:var(--mute)}
 .hero .fxp{margin-top:10px;font-size:14px;color:var(--mute)}
+.totb{display:block;width:100%;text-align:left;background:none;border:0;padding:0;border-radius:12px}
+.totb .lbl{display:block}
+.sub{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:15px;color:var(--mute)}.sub b{color:var(--ink);white-space:nowrap}.sub b.o{color:var(--out)}
+.pb{display:block;height:8px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}.pb i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.sv{color:var(--acc)}
+.wl{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:14px;font-size:15px}
+.wl.off{border-color:var(--acc)}.wl small{display:block;color:var(--mute);font-size:13px}
+textarea{width:100%;min-height:120px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px;font:13px/1.4 ui-monospace,monospace;color:inherit}
+.raw{border-top:1px solid var(--line);padding:8px 0;font-size:13px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -90,12 +100,12 @@ h2 small{font-size:14px;font-weight:600;color:var(--mute)}
   </div>
 
   <section class="hero">
-    <div class="lbl">Saldo del mes</div>
-    <div class="bal" id="bal">0,00 €</div>
+    <button class="totb" id="totb" aria-label="Saldo total; toca para poner tu saldo inicial"><span class="lbl">Saldo total disponible</span><span class="bal" id="tot">0,00 €</span><span class="lbl" id="inih"></span></button>
     <div class="pair">
-      <div><span class="lbl">Ingresos</span><b class="i" id="tin">0,00 €</b></div>
-      <div><span class="lbl">Gastos</span><b class="o" id="tout">0,00 €</b></div>
+      <div><span class="lbl">Ingresos del mes</span><b class="i" id="tin">0,00 €</b></div>
+      <div><span class="lbl">Gastos del mes</span><b class="o" id="tout">0,00 €</b></div>
     </div>
+    <div class="sub"><span>Balance del mes <b id="bal">0,00 €</b></span><span>Ahorrado <b id="sav">0,00 €</b></span></div>
     <div class="fxp" id="fxp"></div>
   </section>
 
@@ -107,6 +117,8 @@ h2 small{font-size:14px;font-weight:600;color:var(--mute)}
   </form>
   <p class="hint" id="hint">Escribe o dicta y pulsa Intro: se guarda solo.</p>
 
+  <div id="wl"></div>
+
   <h2>Gastos por categoría</h2>
   <div class="bars" id="bars"></div>
 
@@ -114,13 +126,17 @@ h2 small{font-size:14px;font-weight:600;color:var(--mute)}
   <div id="fxl"></div>
   <button class="btn" id="fxadd" style="margin-top:6px">+ Añadir gasto fijo</button>
 
+  <h2>Ahorros <small id="savt"></small></h2>
+  <div id="potl"></div>
+  <button class="btn" id="potadd" style="margin-top:6px">+ Nueva hucha</button>
+
   <h2>Movimientos <small>· los fijos van en su sección</small></h2>
   <div id="list"></div>
 
   <div class="tools">
     <button class="btn" id="csv">Exportar CSV</button>
     <button class="btn" id="bk">Copia de seguridad</button>
-    <label class="btn" style="display:inline-flex;align-items:center">Restaurar copia<input type="file" id="rs" accept=".json,application/json" hidden></label>
+    <button class="btn" id="rsb">Restaurar copia</button>
   </div>
   <p class="note" id="sync">Guardando en este dispositivo…</p>
 </div>
@@ -152,6 +168,8 @@ h2 small{font-size:14px;font-weight:600;color:var(--mute)}
   </form>
 </div>
 
+<div class="ov" id="ov2"><div class="sheet" id="pd"></div></div>
+
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo">Deshacer</button></div>
 
 <script>
@@ -177,7 +195,7 @@ const I=[
  ['ayudas','Becas y ayudas','#4a5fa8','beca ayuda subvencion paro prestacion'],
  ['ventas','Ventas','#8a6d1f','vendi venta wallapop vinted'],
  ['otros','Otros ingresos','#7d8890','']];
-const CAT={};[...G,...I].forEach(c=>CAT[c[0]]={n:c[1],c:c[2]});
+const CAT={};[...G,...I].forEach(c=>CAT[c[0]]={n:c[1],c:c[2]});CAT.ahorro={n:'Ahorro',c:'#d6127e'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const eur=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'});
@@ -189,22 +207,24 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const KEY='mis-cuentas-app.v1';
 
-const S={tx:{l:[],p:[],c:null},fx:{l:[],p:[],c:null}};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');S.tx.l=s.tx||[];S.tx.p=s.pend||[];S.fx.l=s.fx||[];S.fx.p=s.fpend||[]}catch(e){}
-const cache=()=>{try{localStorage.setItem(KEY,JSON.stringify({tx:S.tx.l,pend:S.tx.p,fx:S.fx.l,fpend:S.fx.p}))}catch(e){}};
+const S={tx:{l:[],p:[],c:null},fx:{l:[],p:[],c:null},pt:{l:[],p:[],c:null},mt:{l:[],p:[],c:null}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');S.tx.l=s.tx||[];S.tx.p=s.pend||[];S.fx.l=s.fx||[];S.fx.p=s.fpend||[];S.pt.l=s.pt||[];S.pt.p=s.ppend||[];S.mt.l=s.mt||[];S.mt.p=s.mpend||[]}catch(e){}
+const cache=()=>{try{localStorage.setItem(KEY,JSON.stringify({tx:S.tx.l,pend:S.tx.p,fx:S.fx.l,fpend:S.fx.p,pt:S.pt.l,ppend:S.pt.p,mt:S.mt.l,mpend:S.mt.p}))}catch(e){}};
 const ymOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
 let cur=new Date();cur.setDate(1);
 
 /* ---------- interpretar texto ---------- */
 const INC=/\b(ingreso|ingresar|ingresa|ingrese|cobre|cobrado|cobro|nomina|sueldo|salario|me han pagado|me pagaron|recibi|beca|vendi|venta|devolucion|reembolso|me han devuelto|propina)\b/;
+const SAVR=/\b(saco|sacar|saque|retiro|retirar|retire|cojo|coger)\b.*\b(ahorros?|hucha)\b/;
+const SAVA=/\b(ahorro|ahorre|ahorrar|aparto|apartar|aparte|guardo|hucha|ahorros)\b/;
 function parse(text){
   const raw=text.trim();const t=norm(raw);
   const m=t.match(/(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:\s*(?:euros?|eur|€))?(?:\s*(?:con|y)\s*(\d{1,2})(?:\s*(?:centimos?|cts?))?)?/);
   let cents=0;
   if(m){const e=parseInt(m[1].replace(/\./g,''),10);let d=m[2]||m[3]||'0';if(d.length===1&&m[2])d+='0';cents=e*100+parseInt(d,10)}
-  const type=INC.test(t)?'i':'g';
-  let cat=type==='i'?'otros':'varios';
-  for(const c of (type==='i'?I:G)){if(c[3]&&new RegExp('\\b('+c[3].split(' ').join('|')+')\\b').test(t)){cat=c[0];break}}
+  const type=SAVR.test(t)?'w':SAVA.test(t)?'a':INC.test(t)?'i':'g';
+  let cat=type==='i'?'otros':type==='g'?'varios':'ahorro';
+  if(type==='i'||type==='g')for(const c of (type==='i'?I:G)){if(c[3]&&new RegExp('\\b('+c[3].split(' ').join('|')+')\\b').test(t)){cat=c[0];break}}
   let date=today();
   if(/\banteayer\b/.test(t)){const d=new Date();d.setDate(d.getDate()-2);date=iso(d)}
   else if(/\bayer\b/.test(t)){const d=new Date();d.setDate(d.getDate()-1);date=iso(d)}
@@ -253,15 +273,38 @@ function saveManual(o){const m=matchFx(o);
   if(m){const id='fx-'+m.f.id+'-'+m.o.key;upsert({...o,id,fx:m.f.id,note:fname(m.f)});toast('Apuntado en gastos fijos: '+fname(m.f)+' '+money(o.amt),()=>remove(id));return}
   upsert(o);toast(`${o.type==='i'?'Ingreso':'Gasto'} ${money(o.amt)} · ${CAT[o.cat].n}`,()=>remove(o.id))}
 
+/* ---------- ahorros y saldo total ---------- */
+const ini=()=>(S.mt.l.find(x=>x.id==='cfg')||{}).ini||0;
+const potSaved=id=>S.tx.l.filter(x=>x.pot===id&&x.date<=today()).reduce((a,x)=>a+(x.type==='a'?x.amt:x.type==='w'?-x.amt:0),0);
+const potName=x=>(S.pt.l.find(p=>p.id===x.pot)||{}).name||x.note||'Ahorro';
+function totals(){const t=today();let tot=ini(),sav=0;
+  for(const x of S.tx.l){if(!x.date||x.date>t)continue;
+    if(x.type==='i')tot+=x.amt;else if(x.type==='g')tot-=x.amt;else if(x.type==='a'){tot-=x.amt;sav+=x.amt}else if(x.type==='w'){tot+=x.amt;sav-=x.amt}}
+  return {tot,sav}}
+const num=v=>{const n=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return n>0?Math.round(n*100):0};
+function potMove(p,type,amt,date){const o={id:uid(),type,amt,pot:p.id,cat:'ahorro',note:p.name,date:date||today(),ts:Date.now()};upsert(o);return o}
+function savePotText(p,text){const t=norm(text);
+  let pot=S.pt.l.find(x=>norm(x.name).split(/\s+/).some(w=>w.length>2&&new RegExp('\\b'+w+'\\b').test(t)))||S.pt.l.slice().sort((a,b)=>(a.ts||0)-(b.ts||0))[0];
+  if(!pot){pot={id:uid(),name:'Ahorro general',goal:0,ts:Date.now()};upsert(pot,'pt')}
+  if(p.type==='w'&&p.amt>potSaved(pot.id)){toast('En “'+pot.name+'” solo hay '+money(potSaved(pot.id)),null);return}
+  const o=potMove(pot,p.type,p.amt,p.date);toast((p.type==='a'?'Apartado ':'Retirado ')+money(p.amt)+(p.type==='a'?' para ':' de ')+pot.name,()=>remove(o.id))}
+
 /* ---------- pintar ---------- */
 function render(){
   const ym=cur.getFullYear()+'-'+pad(cur.getMonth()+1);
   {const t=cur.toLocaleDateString('es-ES',{month:'long',year:'numeric'});$('mname').textContent=t[0].toUpperCase()+t.slice(1)}
   const mt=S.tx.l.filter(x=>x.date&&x.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
   let tin=0,tout=0;const by={};
-  mt.forEach(x=>{if(x.type==='i')tin+=x.amt;else{tout+=x.amt;by[x.cat]=(by[x.cat]||0)+x.amt}});
+  mt.forEach(x=>{if(x.type==='i')tin+=x.amt;else if(x.type==='g'){tout+=x.amt;by[x.cat]=(by[x.cat]||0)+x.amt}});
   $('tin').textContent=money(tin);$('tout').textContent=money(tout);
-  $('bal').textContent=money(tin-tout);$('bal').className='bal '+(tin-tout<0?'o':'');
+  $('bal').textContent=(tin-tout>0?'+':'')+money(tin-tout);$('bal').className=tin-tout<0?'o':'';
+  const T=totals();$('tot').textContent=money(T.tot);$('tot').className='bal '+(T.tot<0?'o':'');$('sav').textContent=money(T.sav);
+  $('inih').textContent=S.mt.l.some(x=>x.id==='cfg')?'Incluye un saldo inicial de '+money(ini())+' · toca para cambiarlo':'Toca aquí para poner el dinero que ya tenías';
+  const pl=S.pt.l.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
+  $('savt').textContent=pl.length?'· '+money(T.sav)+' en total':'';
+  $('potl').innerHTML=pl.length?pl.map(p=>{const sv=potSaved(p.id);const pc=p.goal?Math.min(100,sv/p.goal*100):0;
+    return `<button class="tx" data-p="${esc(p.id)}"><span class="dot" style="background:var(--acc)"></span><span class="m">${esc(p.name)}<small>${p.goal?esc(money(sv)+' de '+money(p.goal)+' · '+Math.round(pc)+'%'+(sv>=p.goal?' · ¡conseguido!':'')):'Sin objetivo · toca para aportar'}</small>${p.goal?`<span class="pb"><i style="width:${pc}%"></i></span>`:''}</span><span class="a sv">${money(sv)}</span></button>`}).join('')
+    :'<div class="empty">Crea una hucha (viaje, coche, emergencias…) y ve apartando dinero. Lo apartado sale del saldo disponible pero no cuenta como gasto. También puedes escribir o dictar “ahorro 50”.</div>';
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);const mx=rows.length?rows[0][1]:1;
   $('bars').innerHTML=rows.length?rows.map(([k,v])=>`<div class="r"><span>${esc(CAT[k]?.n||k)}</span><span class="t"><i style="width:${Math.max(3,v/mx*100)}%;background:${CAT[k]?.c||'#888'}"></i></span><span class="v">${money(v)} · ${Math.round(v/tout*100)}%</span></div>`).join(''):'<div class="empty">Aún no hay gastos este mes.</div>';
   const fl=S.fx.l.slice().sort((a,b)=>(nextOcc(a)||'z').localeCompare(nextOcc(b)||'z'));
@@ -278,8 +321,8 @@ function render(){
   if(!lst.length){$('list').innerHTML='<div class="empty">Nada apuntado en este mes. Prueba a escribir o dictar arriba: <b>“12,50 comida mercadona”</b>, <b>“40 gasolina”</b> o <b>“cobré la nómina 1200”</b>.'+(prevBtn?'<br>Los movimientos del mes pasado siguen guardados.<br>'+prevBtn:'')+'</div>';return}
   let h='',last='';
   lst.forEach(x=>{if(x.date!==last){last=x.date;const d=new Date(x.date+'T12:00');h+=`<div class="day">${esc(x.date===today()?'Hoy':d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'short'}))}</div>`}
-    const c=CAT[x.cat]||{n:x.cat,c:'#888'};
-    h+=`<button class="tx" data-id="${esc(x.id)}"><span class="dot" style="background:${c.c}"></span><span class="m">${esc(x.note||c.n)}<small>${esc(c.n)}</small></span><span class="a ${x.type==='i'?'i':'o'}">${x.type==='i'?'+':'−'}${money(x.amt)}</span></button>`});
+    const sv=x.type==='a'||x.type==='w';const c=sv?{n:x.type==='a'?'Apartado a ahorros':'Sacado de ahorros',c:'#d6127e'}:(CAT[x.cat]||{n:x.cat,c:'#888'});
+    h+=`<button class="tx" data-id="${esc(x.id)}"><span class="dot" style="background:${c.c}"></span><span class="m">${esc(sv?potName(x):(x.note||c.n))}<small>${esc(c.n+(x.src==='wallet'?' · Google Wallet':''))}</small></span><span class="a ${x.type==='i'?'i':x.type==='g'?'o':'sv'}">${{i:'+',g:'−',a:'→ ',w:'← '}[x.type]||''}${money(x.amt)}</span></button>`});
   $('list').innerHTML=h;
 }
 
@@ -320,7 +363,8 @@ $('sf').onsubmit=e=>{e.preventDefault();const v=parseFloat($('famt').value.repla
     if(ed&&!ed.fx){remove(ed.id);rm++}
     if(!old)for(const o of occ(f,today()))for(const x of S.tx.l.filter(x=>!x.fx&&x.type===f.type&&x.amt===f.amt&&x.cat===f.cat&&dd(x.date,o.date)<=3)){remove(x.id);rm++}
     upsert(f,'fx');closeSheet();gen();toast((old?'Fijo actualizado: ':'Fijo creado: ')+money(f.amt)+' · '+perName(f).toLowerCase()+(rm?' (movido a fijos)':''),null);return}
-  const was=ed;const o={id:ed?.id||uid(),...(ed&&ed.fx?{fx:ed.fx}:{}),...base,date:d,ts:ed?.ts||Date.now()};
+  const was=ed;const o={id:ed?.id||uid(),...(ed&&ed.fx?{fx:ed.fx}:{}),...(ed&&ed.src?{src:ed.src}:{}),...base,date:d,ts:ed?.ts||Date.now()};
+  if(was&&was.src==='wallet'&&base.type==='g'&&base.cat!==was.cat)learn(was.note,base.cat);
   closeSheet();if(!was){saveManual(o);return}
   upsert(o);toast('Actualizado: '+money(o.amt)+' · '+CAT[o.cat].n,null)};
 $('fdel').onclick=()=>{
@@ -332,7 +376,44 @@ $('fdel').onclick=()=>{
 $('frep').onchange=fhint;$('fdate').oninput=fhint;$('fper').onchange=fhint;
 $('fxadd').onclick=()=>openSheet(null,true);
 $('fxl').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=S.fx.l.find(x=>x.id===b.dataset.f);if(f)openSheet(f,true)};
-$('list').onclick=e=>{if(e.target.id==='goprev'){$('prev').click();return}const b=e.target.closest('.tx');if(!b)return;const o=S.tx.l.find(x=>x.id===b.dataset.id);if(o)openSheet(o)};
+$('list').onclick=e=>{if(e.target.id==='goprev'){$('prev').click();return}const b=e.target.closest('.tx');if(!b)return;const o=S.tx.l.find(x=>x.id===b.dataset.id);if(!o)return;if(o.type==='a'||o.type==='w'){const p=S.pt.l.find(x=>x.id===o.pot);if(p)openPot(p);return}openSheet(o)};
+
+/* ---------- huchas y saldo inicial ---------- */
+let curPot=null,delArm=false;
+function openPot(p){curPot=p||null;delArm=false;const sv=p?potSaved(p.id):0;
+  const mv=p?S.tx.l.filter(x=>x.pot===p.id).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,5):[];
+  $('pd').innerHTML=`<p class="sttl">${p?esc(p.name):'Nueva hucha'}</p>`+
+   (p?`<p class="sh">Ahorrado: <b>${money(sv)}</b>${p.goal?' de '+money(p.goal)+(sv<p.goal?' · faltan '+money(p.goal-sv):' · ¡conseguido!'):''}</p>
+    <div class="amt"><input id="pamt" inputmode="decimal" placeholder="0,00" aria-label="Importe"><span>€</span></div>
+    <div class="acts"><button type="button" class="btn p" id="padd">Aportar</button><button type="button" class="btn" id="pwd">Retirar</button></div>`:'')+
+   `<div class="row" style="margin-top:14px"><input id="pname" placeholder="Nombre (ej.: Viaje)" value="${p?esc(p.name):''}" aria-label="Nombre"><input id="pgoal" inputmode="decimal" placeholder="Objetivo €" value="${p&&p.goal?(p.goal/100).toFixed(2).replace('.',','):''}" aria-label="Objetivo (opcional)"></div>`+
+   (p?'':`<div class="row" style="margin-top:8px;grid-template-columns:1fr"><input id="pstart" inputmode="decimal" placeholder="Ya tengo ahorrado (opcional)" aria-label="Ya ahorrado"></div><p class="sh">El objetivo es opcional. Lo que ya tengas ahorrado se aparta del saldo disponible.</p>`)+
+   (mv.length?'<p class="sh" style="margin-top:12px">Últimos movimientos:</p>'+mv.map(x=>`<div class="occ"><span>${esc(shortD(x.date))} · ${x.type==='a'?'+':'−'}${money(x.amt)}</span><button type="button" data-m="${esc(x.id)}">Quitar</button></div>`).join(''):'')+
+   `<div class="acts">${p?'<button type="button" class="btn d" id="pdel">Eliminar</button>':''}<button type="button" class="btn" id="pcancel">Cerrar</button><button type="button" class="btn${p?'':' p'}" id="psave">${p?'Guardar':'Crear hucha'}</button></div>`;
+  $('toast').classList.remove('show');$('ov2').classList.add('show');setTimeout(()=>($('pamt')||$('pname')).focus(),60)}
+function closePot(){$('ov2').classList.remove('show');curPot=null}
+$('ov2').onclick=e=>{if(e.target.id==='ov2')closePot()};
+$('potadd').onclick=()=>openPot(null);
+$('potl').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=S.pt.l.find(x=>x.id===b.dataset.p);if(p)openPot(p)};
+$('totb').onclick=()=>{curPot=null;const has=S.mt.l.some(x=>x.id==='cfg');const v=ini();
+  $('pd').innerHTML=`<p class="sttl">Saldo inicial</p><p class="sh">El dinero que tenías (cuenta y efectivo) antes de empezar a apuntar aquí. Saldo total = saldo inicial + ingresos − gastos − lo que apartas en ahorros.</p>
+  <div class="amt"><input id="iamt" inputmode="decimal" placeholder="0,00" value="${has?(v/100).toFixed(2).replace('.',','):''}" aria-label="Saldo inicial"><span>€</span></div>
+  <div class="acts"><button type="button" class="btn" id="pcancel">Cancelar</button><button type="button" class="btn p" id="isave">Guardar</button></div>`;
+  $('toast').classList.remove('show');$('ov2').classList.add('show');setTimeout(()=>$('iamt').focus(),60)};
+$('pd').onclick=e=>{const id=e.target.id;const p=curPot;
+  if(id==='pcancel'){closePot();return}
+  if(id==='isave'){const raw=$('iamt').value.trim();const n=parseFloat(raw.replace(/\./g,'').replace(',','.'));const v=isNaN(n)?0:Math.round(n*100);
+    const cfg=S.mt.l.find(x=>x.id==='cfg')||{id:'cfg'};upsert({...cfg,ini:v},'mt');closePot();toast('Saldo inicial: '+money(v),null);return}
+  if(id==='padd'||id==='pwd'){const a=num($('pamt').value);if(!a){$('pamt').focus();return}
+    if(id==='pwd'&&a>potSaved(p.id)){toast('En esta hucha solo hay '+money(potSaved(p.id)),null);return}
+    const o=potMove(p,id==='padd'?'a':'w',a);closePot();toast((id==='padd'?'Apartado ':'Retirado ')+money(a)+(id==='padd'?' para ':' de ')+p.name,()=>remove(o.id));return}
+  if(id==='psave'){const name=$('pname').value.trim().slice(0,60);if(!name){$('pname').focus();return}const goal=num($('pgoal').value);
+    if(p){upsert({...p,name,goal},'pt');closePot();toast('Hucha actualizada',null);return}
+    const np={id:uid(),name,goal,ts:Date.now()};upsert(np,'pt');const st=num($('pstart').value);if(st)potMove(np,'a',st);closePot();toast('Hucha creada: '+name,null);return}
+  if(id==='pdel'){if(!delArm){delArm=true;e.target.textContent='¿Seguro? Toca otra vez';return}
+    const mv=S.tx.l.filter(x=>x.pot===p.id);mv.forEach(x=>remove(x.id));remove(p.id,'pt');closePot();
+    toast('Hucha eliminada: su dinero vuelve al saldo',()=>{upsert(p,'pt');mv.forEach(x=>upsert(x))});return}
+  const m=e.target.closest('[data-m]');if(m&&p){const x=S.tx.l.find(t=>t.id===m.dataset.m);if(x){remove(x.id);openPot(p);toast('Movimiento quitado',()=>{upsert(x);openPot(p)})}}};
 
 /* ---------- aviso con deshacer ---------- */
 let tt=null,undo=null;
@@ -341,8 +422,8 @@ $('tundo').onclick=()=>{if(undo)undo();undo=null;$('toast').classList.remove('sh
 
 /* ---------- entrada rápida ---------- */
 function preview(){const v=$('q').value.trim();if(!v){$('hint').textContent='Escribe o dicta y pulsa Intro: se guarda solo.';return}
-  const p=parse(v);$('hint').textContent=p.amt?`→ ${p.type==='i'?'Ingreso':'Gasto'} · ${money(p.amt)} · ${CAT[p.cat].n}${p.note?' · '+p.note:''}`:'Falta el importe (ej.: 12,50)'}
-function commit(text){const p=parse(text);if(!p.amt){openSheet({...p,id:null});return}
+  const p=parse(v);$('hint').textContent=p.amt?(p.type==='a'||p.type==='w')?`→ ${p.type==='a'?'Apartar a ahorros':'Sacar de ahorros'} · ${money(p.amt)}`:`→ ${p.type==='i'?'Ingreso':'Gasto'} · ${money(p.amt)} · ${CAT[p.cat].n}${p.note?' · '+p.note:''}`:'Falta el importe (ej.: 12,50)'}
+function commit(text){const p=parse(text);if(p.amt&&(p.type==='a'||p.type==='w')){$('q').value='';preview();savePotText(p,text);return}if(!p.amt){openSheet({...p,type:p.type==='i'?'i':'g',cat:p.type==='i'?'otros':(p.type==='g'?p.cat:'varios'),id:null});return}
   const o={...p,id:uid(),ts:Date.now()};$('q').value='';preview();saveManual(o)}
 $('q').oninput=preview;
 $('qf').onsubmit=e=>{e.preventDefault();if($('q').value.trim())commit($('q').value)};
@@ -351,41 +432,102 @@ $('qf').onsubmit=e=>{e.preventDefault();if($('q').value.trim())commit($('q').val
 $('prev').onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
 $('next').onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
 
-/* ---------- exportar / copia ---------- */
-function down(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-$('csv').onclick=()=>{const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const csv='﻿fecha;tipo;categoria;importe;nota\n'+[...S.tx.l].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.type==='i'?'ingreso':'gasto',CAT[x.cat]?.n||x.cat,(x.amt/100).toFixed(2).replace('.',','),q(x.note||'')].join(';')).join('\n');
-  down('mis-cuentas-'+today()+'.csv',csv,'text/csv')};
-$('bk').onclick=()=>{down('mis-cuentas-copia-'+today()+'.json',JSON.stringify({app:'mis-cuentas',v:1,tx:S.tx.l,fx:S.fx.l}),'application/json');try{localStorage.setItem(KEY+'.bk',today())}catch(e){}syncNote()};
-$('rs').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(d.app!=='mis-cuentas'||!Array.isArray(d.tx))throw 0;
-    const ids=new Set(S.tx.l.map(x=>x.id));let n=0;for(const x of d.tx)if(!ids.has(x.id)){S.tx.l.push(x);n++}
-    const fids=new Set(S.fx.l.map(x=>x.id));for(const x of d.fx||[])if(!fids.has(x.id))S.fx.l.push(x);
-    cache();render();toast('Copia restaurada: '+n+' movimientos nuevos',null)}catch(err){toast('Ese archivo no es una copia válida',null)}};
+/* ---------- puente con la app Android (si existe) ---------- */
+const AN=window.Android||null;
+function down(name,text,type){
+  if(AN&&AN.saveFile){toast(AN.saveFile(name,text,type)?'Guardado en Descargas: '+name:'No se pudo guardar el archivo',null);return}
+  const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 
-/* ---------- voz (reconocimiento del navegador) ---------- */
+/* ---------- exportar / copia ---------- */
+$('csv').onclick=()=>{const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const csv='﻿fecha;tipo;categoria;importe;nota\n'+[...S.tx.l].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,{i:'ingreso',g:'gasto',a:'ahorro (aporte)',w:'ahorro (retirada)'}[x.type]||x.type,(x.type==='a'||x.type==='w')?potName(x):(CAT[x.cat]?.n||x.cat),(x.amt/100).toFixed(2).replace('.',','),q(x.note||'')].join(';')).join('\n');
+  down('mis-cuentas-'+today()+'.csv',csv,'text/csv')};
+const backupJSON=()=>JSON.stringify({app:'mis-cuentas',v:2,tx:S.tx.l,fx:S.fx.l,pt:S.pt.l,mt:S.mt.l});
+$('bk').onclick=()=>{down('mis-cuentas-copia-'+today()+'.json',backupJSON(),'application/json');try{localStorage.setItem(KEY+'.bk',today())}catch(e){}syncNote()};
+function restore(text){
+  try{const d=JSON.parse(text);if(d.app!=='mis-cuentas'||!Array.isArray(d.tx))throw 0;let n=0;
+    const merge=(k,arr)=>{const ids=new Set(S[k].l.map(x=>x.id));for(const x of arr||[])if(!ids.has(x.id)){S[k].l.push(x);if(k==='tx')n++}};
+    merge('tx',d.tx);merge('fx',d.fx);merge('pt',d.pt);merge('mt',d.mt);
+    cache();render();closePot();toast('Copia restaurada: '+n+' movimientos nuevos',null)}
+  catch(err){toast('Eso no es una copia válida de Mis cuentas',null)}}
+$('rsb').onclick=()=>{curPot=null;
+  $('pd').innerHTML=`<p class="sttl">Restaurar copia</p><p class="sh">Elige el archivo de copia (.json) o pega su contenido. Se añaden los movimientos que no tengas; no se borra nada.</p>
+  <div class="acts"><label class="btn p" style="display:inline-flex;align-items:center;justify-content:center;flex:1">Elegir archivo<input type="file" id="rsf" accept=".json,application/json,text/plain,*/*" hidden></label></div>
+  <p class="sh" style="margin-top:12px">…o pega aquí la copia:</p><textarea id="rst" aria-label="Copia pegada"></textarea>
+  <div class="acts"><button type="button" class="btn" id="pcancel">Cancelar</button><button type="button" class="btn p" id="rsgo">Restaurar texto pegado</button></div>`;
+  $('rsf').onchange=async e=>{const f=e.target.files[0];if(f)restore(await f.text())};
+  $('rsgo').onclick=()=>{const t=$('rst').value.trim();if(t)restore(t);else $('rst').focus()};
+  $('ov2').classList.add('show')};
+
+/* ---------- Google Wallet (solo en la app Android) ---------- */
+const MK=KEY+'.merch';
+let merch={};try{merch=JSON.parse(localStorage.getItem(MK)||'{}')}catch(e){}
+function learn(name,cat){const k=norm(name||'').trim();if(!k)return;merch[k]=cat;try{localStorage.setItem(MK,JSON.stringify(merch))}catch(e){}}
+function catOf(name){const t=norm(name||'');if(merch[t.trim()])return merch[t.trim()];
+  for(const c of G)if(c[3]&&new RegExp('\\b('+c[3].split(' ').join('|')+')\\b').test(t))return c[0];return 'varios'}
+function importWallet(){if(!AN||!AN.takePending)return;let arr=[];try{arr=JSON.parse(AN.takePending()||'[]')}catch(e){}
+  const added=[];
+  for(const p of arr){const id='wl-'+p.id;if(!p.amt||S.tx.l.some(x=>x.id===id))continue;
+    const o={id,type:'g',amt:Math.round(p.amt),cat:catOf(p.merchant),note:(p.merchant||'Pago con Google Wallet').slice(0,80),date:iso(new Date(p.ts||Date.now())),ts:p.ts||Date.now(),src:'wallet'};
+    const m=matchFx(o);if(m&&m.dup)continue;
+    if(m){const fid='fx-'+m.f.id+'-'+m.o.key;upsert({...o,id:fid,fx:m.f.id,note:fname(m.f)});added.push(fid)}else{upsert(o);added.push(id)}}
+  if(added.length)toast(added.length===1?'Pago de Wallet apuntado: '+(S.tx.l.find(x=>x.id===added[0])?.note||'')+' '+money(S.tx.l.find(x=>x.id===added[0])?.amt||0):'Apuntados '+added.length+' pagos de Google Wallet',()=>added.forEach(id=>remove(id)));
+  walletCard()}
+function walletCard(){if(!AN||!AN.hasAccess){$('wl').innerHTML='';return}
+  const on=AN.hasAccess();const n=S.tx.l.filter(x=>x.src==='wallet').length;
+  $('wl').innerHTML=on?`<div class="wl"><span>✓ Pagos de Google Wallet: automáticos<small>${n?n+' apuntados hasta ahora · toca un pago para cambiar su categoría':'Paga con el móvil y aparecerá aquí solo'}</small></span><button class="btn" id="wlraw">Ver avisos</button></div>`
+    :`<div class="wl off"><span>Apunta solos los pagos de Google Wallet<small>Necesita permiso para leer notificaciones</small></span><button class="btn p" id="wlon">Activar</button></div>`}
+$('wl').onclick=e=>{
+  if(e.target.id==='wlon'){curPot=null;
+    $('pd').innerHTML=`<p class="sttl">Activar lectura de Wallet</p>
+    <p class="sh">1. Pulsa <b>Abrir ajustes</b> y activa <b>Mis cuentas</b> en "Acceso a notificaciones".</p>
+    <p class="sh">2. Si aparece en gris o dice "Ajuste restringido": pulsa <b>Info de la app</b>, toca el menú <b>⋮</b> arriba a la derecha → <b>Permitir ajustes restringidos</b>, y vuelve al paso 1.</p>
+    <p class="sh">Solo se leen los avisos de Google Wallet; nada sale de tu móvil.</p>
+    <div class="acts"><button type="button" class="btn" id="wlinfo">Info de la app</button><button type="button" class="btn p" id="wlset">Abrir ajustes</button></div>
+    <div class="acts"><button type="button" class="btn" id="pcancel">Cerrar</button></div>`;
+    $('wlset').onclick=()=>AN.openAccessSettings();$('wlinfo').onclick=()=>AN.openAppInfo();
+    $('ov2').classList.add('show');return}
+  if(e.target.id==='wlraw'){curPot=null;let r=[];try{r=JSON.parse(AN.recentRaw()||'[]')}catch(err){}
+    $('pd').innerHTML=`<p class="sttl">Últimos avisos de Wallet</p><p class="sh">Lo que la app ha leído. Si un pago no se apuntó bien, copia este texto y pásaselo a Claude para ajustar el lector.</p>`+
+      (r.length?r.slice().reverse().map(x=>`<div class="raw"><b>${esc(new Date(x.ts).toLocaleString('es-ES'))}</b><br>${esc(x.title)} — ${esc(x.text)}<br><small>Leído como: ${esc(x.parsed)}</small></div>`).join(''):'<p class="sh">Todavía no ha llegado ningún aviso de Google Wallet.</p>')+
+      `<div class="acts"><button type="button" class="btn" id="pcancel">Cerrar</button></div>`;
+    $('ov2').classList.add('show')}};
+window.onWalletPayment=()=>importWallet();
+
+/* ---------- voz ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,listening=false,said='';
 function micState(on){listening=on;$('mic').classList.toggle('on',on);$('mic').setAttribute('aria-label',on?'Terminar dictado':'Dictar por voz')}
-function listen(){if(!SR)return;if(listening){rec&&rec.stop();return}
+window.onVoice=t=>{t=String(t||'').trim();if(!t)return;$('q').value=t;preview();commit(t)};
+window.onVoiceError=()=>{$('hint').textContent='No se pudo abrir el dictado. Usa el micro del teclado.'};
+function listen(){
+  if(AN&&AN.startVoice){AN.startVoice();return}
+  if(!SR)return;if(listening){rec&&rec.stop();return}
   rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.continuous=false;said='';$('q').value='';
   $('hint').textContent='Escuchando… di por ejemplo “35 euros gasolina”';
   rec.onresult=e=>{let fin='',tmp='';for(const r of e.results){if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}said=fin;$('q').value=(fin+' '+tmp).trim();preview()};
   rec.onerror=e=>{$('hint').textContent=e.error==='not-allowed'?'Sin permiso de micrófono: actívalo en los ajustes del navegador.':e.error==='no-speech'?'No te he oído. Toca el micro y prueba otra vez.':'El dictado necesita conexión a internet.'};
   rec.onend=()=>{micState(false);const t=(said||$('q').value).trim();if(t){commit(t);said=''}};
   try{rec.start();micState(true)}catch(e){micState(false)}}
-if(SR)$('mic').hidden=false;
+if(SR||(AN&&AN.startVoice))$('mic').hidden=false;
 $('mic').onclick=listen;
+window.onBack=()=>{if($('ov2').classList.contains('show')){closePot();return true}if($('ov').classList.contains('show')){closeSheet();return true}return false};
+window.appAction=a=>{if(a==='nuevo')openSheet();if(a==='voz')listen()};
 
-/* ---------- arranque ---------- */
 function syncNote(){let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   $('sync').textContent='Tus datos se guardan solo en este móvil. '+(last?'Última copia de seguridad: '+last+'.':'Haz una copia de seguridad de vez en cuando.')}
-render();syncNote();gen();
+
+/* ---------- arranque ---------- */
+render();
 if(location.hash==='#nuevo')openSheet();
 window.addEventListener('hashchange',()=>{if(location.hash==='#nuevo')openSheet()});
-if(location.hash==='#voz'&&SR){$('hint').textContent='Toca el micrófono para dictar.';$('mic').focus()}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){gen();render()}});
+
+(()=>{
+  if(location.hash==='#voz'&&(SR||AN)){$('hint').textContent='Toca el micrófono para dictar.';$('mic').focus()}
+  if(!AN&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  syncNote();gen();importWallet();walletCard();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){gen();importWallet();render();walletCard()}});
+})();
 }
 </script>
 </body>
