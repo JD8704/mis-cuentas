@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="nuevo" android:enabled="true"
+        android:icon="@drawable/ic_add" android:shortcutShortLabel="@string/sc_new_short">
+        <intent android:action="es.miscuentas.app.NUEVO"
+            android:targetPackage="es.miscuentas.app"
+            android:targetClass="es.miscuentas.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="voz" android:enabled="true"
+        android:icon="@drawable/ic_mic" android:shortcutShortLabel="@string/sc_voice_short">
+        <intent android:action="es.miscuentas.app.VOZ"
+            android:targetPackage="es.miscuentas.app"
+            android:targetClass="es.miscuentas.app.MainActivity" />
+    </shortcut>
+</shortcuts>
